@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tayga Panel – Otomatik Arama (Demo)</title>
+<style>
+  :root { --ana:#e8730c; --koyu:#1f2328; --gri:#6b7280; --cizgi:#e5e7eb; --yesil:#16a34a; --kirmizi:#dc2626; --mavi:#2563eb; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:#f6f7f9; color:var(--koyu); }
+  header { background:var(--koyu); color:#fff; padding:14px 24px; display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; font-weight:600; }
+  header h1 span { color:var(--ana); }
+  .demo { font-size:11px; background:var(--ana); padding:2px 8px; border-radius:99px; }
+  .sag { margin-left:auto; display:flex; align-items:center; gap:10px; font-size:14px; }
+  select, input { font:inherit; padding:8px 10px; border:1px solid var(--cizgi); border-radius:8px; background:#fff; color:var(--koyu); }
+  main { max-width:1100px; margin:24px auto; padding:0 16px; display:grid; grid-template-columns: 1.3fr 1fr; gap:20px; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  .kart { background:#fff; border:1px solid var(--cizgi); border-radius:12px; padding:18px; }
+  .kart h2 { margin:0 0 12px; font-size:16px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th { text-align:left; color:var(--gri); font-weight:500; font-size:12px; text-transform:uppercase; letter-spacing:.03em; padding:8px 6px; border-bottom:1px solid var(--cizgi); }
+  td { padding:10px 6px; border-bottom:1px solid var(--cizgi); }
+  tr:last-child td { border-bottom:none; }
+  .no { font-variant-numeric: tabular-nums; color:var(--gri); }
+  button { font:inherit; cursor:pointer; border:none; border-radius:8px; padding:8px 14px; }
+  .ara { background:var(--yesil); color:#fff; font-weight:600; }
+  .ara:hover { filter:brightness(1.1); }
+  .ara:disabled { background:#9ca3af; cursor:not-allowed; }
+  .ekle { background:var(--koyu); color:#fff; }
+  form { display:flex; gap:8px; margin-top:14px; flex-wrap:wrap; }
+  form input { flex:1; min-width:140px; }
+  .cihazlar { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:6px; }
+  .cihaz { font-size:13px; padding:4px 10px; border-radius:99px; background:#f3f4f6; color:var(--gri); }
+  .cihaz.on { background:#dcfce7; color:#166534; }
+  .cihaz::before { content:"●"; margin-right:5px; }
+  .gecmis { list-style:none; padding:0; margin:0; max-height:520px; overflow:auto; }
+  .gecmis li { padding:10px 0; border-bottom:1px solid var(--cizgi); font-size:14px; display:flex; justify-content:space-between; gap:10px; }
+  .gecmis small { color:var(--gri); display:block; margin-top:2px; }
+  .rozet { font-size:12px; padding:3px 8px; border-radius:6px; white-space:nowrap; align-self:center; }
+  .r-bilgisayardan, .r-gönderildi { background:#e0e7ff; color:#3730a3; }
+  .r-aranıyor, .r-telefonda { background:#fef3c7; color:#92400e; }
+  .r-görüşüldü, .r-tamamlandı { background:#dcfce7; color:#166534; }
+  .r-cevapsız, .r-hata { background:#fee2e2; color:#991b1b; }
+  #bildirim { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--koyu); color:#fff; padding:12px 18px; border-radius:10px; font-size:14px; opacity:0; transition:opacity .25s; pointer-events:none; max-width:90vw; }
+  #telDurum { background:#fee2e2; color:#991b1b; border-radius:8px; padding:12px; margin-bottom:14px; font-size:15px; line-height:1.5; }
+  #telDurum.on { background:#dcfce7; color:#166534; }
+  #bildirim.goster { opacity:1; }
+  #bildirim.hata { background:var(--kirmizi); }
+  .ipucu { font-size:13px; color:var(--gri); margin:6px 0 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1><span>Tayga</span> Panel</h1>
+  <span class="demo">OTOMATİK ARAMA DEMO</span>
+  <div class="sag">
+    <label for="kullanici">Aranacak telefon:</label>
+    <select id="kullanici"></select>
+  </div>
+</header>
+
+<main>
+  <section class="kart">
+    <div id="telDurum"></div>
+    <h2>Firmalar</h2>
+    <table>
+      <thead><tr><th>Firma</th><th>Telefon</th><th></th></tr></thead>
+      <tbody id="firmalar"></tbody>
+    </table>
+    <form id="firmaForm">
+      <input id="fAd" placeholder="Firma adı" required>
+      <input id="fTel" placeholder="Telefon (örn. 05321234567)" required>
+      <button class="ekle" type="submit">Firma ekle</button>
+    </form>
+    <p class="ipucu">Denemek için kendi cep numaranızı ya da bir arkadaşınızın numarasını firma olarak ekleyin.</p>
+  </section>
+
+  <section class="kart">
+    <h2>Bağlı telefonlar</h2>
+    <div class="cihazlar" id="cihazlar"></div>
+    <p class="ipucu">Arama, seçili kişinin bağlı telefonuna gönderilir. Telefonda Ara'ya dokunulur.</p>
+    <h2 style="margin-top:18px">Arama geçmişi</h2>
+    <ul class="gecmis" id="gecmis"></ul>
+  </section>
+</main>
+<div id="bildirim"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let durum = { kullanicilar: [], firmalar: [], aramalar: [], cihazlar: {} };
+
+function bildir(mesaj, hata) {
+  const b = $('bildirim');
+  b.textContent = mesaj; b.className = 'goster' + (hata ? ' hata' : '');
+  clearTimeout(bildir.t); bildir.t = setTimeout(() => (b.className = ''), 3500);
+}
+function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
+function sure(sn) { if (sn == null) return ''; const d = Math.floor(sn / 60), s = sn % 60; return d ? `${d} dk ${s} sn` : `${s} sn`; }
+
+function cizFirmalar() {
+  const k = $('kullanici').value;
+  const bagli = (durum.cihazlar[k] || []).length > 0;
+  $('telDurum').className = bagli ? 'on' : '';
+  $('telDurum').innerHTML = bagli ? `✔ ${esc(k)} için telefon bağlı. Ara'ya basabilirsiniz.`
+    : `✖ ${esc(k)} için telefon bağlı değil. <b>Telefonunuzda</b> <b>${esc(durum.telefonAdresi || '')}</b> adresini açıp <b>${esc(k)}</b> seçin ve <b>Bağlan</b>'a basın.`;
+  $('firmalar').innerHTML = durum.firmalar.map((f) => `
+    <tr><td>${esc(f.ad)}</td><td class="no">${esc(f.telefon)}</td>
+    <td style="text-align:right"><button class="ara" data-id="${f.id}" ${bagli ? '' : 'disabled title="Bu kullanıcının bağlı telefonu yok"'}>📞 Ara</button></td></tr>`).join('');
+}
+function cizCihazlar() {
+  $('cihazlar').innerHTML = durum.kullanicilar.map((k) => {
+    const c = durum.cihazlar[k] || [];
+    return `<span class="cihaz ${c.length ? 'on' : ''}">${esc(k)}${c.length ? ' – ' + c.join(', ') : ' – bağlı değil'}</span>`;
+  }).join('');
+}
+function cizGecmis() {
+  if (!durum.aramalar.length) { $('gecmis').innerHTML = '<li><small>Henüz arama yok.</small></li>'; return; }
+  $('gecmis').innerHTML = durum.aramalar.map((a) => `
+    <li><div><b>${esc(a.firma)}</b> <span class="no">${esc(a.numara)}</span>
+      <small>${esc(a.kullanici)} · ${new Date(a.zaman).toLocaleString('tr-TR')}${a.sureSn != null ? ' · ' + sure(a.sureSn) : ''}</small></div>
+      <span class="rozet r-${esc(a.durum)}">${esc(a.durum)}</span></li>`).join('');
+}
+function cizHepsi() { cizFirmalar(); cizCihazlar(); cizGecmis(); }
+
+async function yukle() {
+  durum = await (await fetch('/api/durum')).json();
+  const sec = localStorage.getItem('aramaModu');
+  $('kullanici').innerHTML = durum.kullanicilar.map((k) => `<option value="${esc(k)}" ${k === sec ? 'selected' : ''}>📱 ${esc(k)}</option>`).join('');
+  cizHepsi();
+}
+
+$('kullanici').onchange = () => { localStorage.setItem('aramaModu', $('kullanici').value); cizFirmalar(); };
+
+$('firmalar').onclick = async (e) => {
+  const btn = e.target.closest('.ara'); if (!btn) return;
+  btn.disabled = true;
+  try {
+    const r = await fetch('/api/ara', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kullanici: $('kullanici').value, firmaId: Number(btn.dataset.id) }) });
+    const d = await r.json();
+    if (!r.ok) bildir(d.hata, true); else bildir(`Arama ${d.kullanici} kullanıcısının telefonuna gönderildi → ${d.firma}`);
+  } catch (_) { bildir('Sunucuya ulaşılamadı', true); }
+  setTimeout(() => (btn.disabled = false), 1500);
+};
+
+$('firmaForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const r = await fetch('/api/firmalar', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ad: $('fAd').value, telefon: $('fTel').value }) });
+  if (r.ok) { durum.firmalar.push(await r.json()); $('fAd').value = $('fTel').value = ''; cizFirmalar(); bildir('Firma eklendi'); }
+};
+
+// Canli guncelleme
+const olay = new EventSource('/api/olaylar');
+olay.addEventListener('guncelle', (e) => { const d = JSON.parse(e.data); durum.aramalar = d.aramalar; durum.cihazlar = d.cihazlar; cizHepsi(); });
+
+yukle();
+</script>
+</body>
+</html>

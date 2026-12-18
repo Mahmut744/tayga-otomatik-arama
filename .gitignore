@@ -1,0 +1,13 @@
+# Gerçek firma, telefon ve arama kayıtları
+sunucu/veri.json
+.env
+.env.*
+.claude/
+node_modules/
+android/.gradle/
+android/**/build/
+android/local.properties
+*.apk
+*.keystore
+*.jks
+desktop.ini

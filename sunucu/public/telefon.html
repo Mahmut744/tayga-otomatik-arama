@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Tayga Telefon</title>
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, Roboto, sans-serif; background:#1f2328; color:#fff; min-height:100vh; display:flex; flex-direction:column; }
+  header { padding:16px 20px; font-weight:600; font-size:18px; }
+  header span { color:#e8730c; }
+  .icerik { flex:1; padding:20px; display:flex; flex-direction:column; gap:16px; }
+  select, button, a.btn { font:inherit; font-size:18px; width:100%; padding:16px; border-radius:14px; border:none; text-align:center; text-decoration:none; display:block; }
+  select { background:#fff; color:#1f2328; }
+  .btn-ana { background:#e8730c; color:#fff; font-weight:600; }
+  .btn-yesil { background:#16a34a; color:#fff; font-weight:700; font-size:24px; padding:26px; }
+  .btn-gri { background:#374151; color:#fff; }
+  .durum { text-align:center; color:#9ca3af; font-size:15px; }
+  .durum.on { color:#4ade80; }
+  .gelen { background:#111827; border:2px solid #16a34a; border-radius:18px; padding:20px; text-align:center; display:none; animation: nabiz 1s infinite alternate; }
+  .gelen.goster { display:block; }
+  .gelen h2 { margin:0 0 4px; font-size:22px; }
+  .gelen .numara { font-size:20px; color:#d1d5db; margin-bottom:16px; letter-spacing:.03em; }
+  @keyframes nabiz { from { border-color:#16a34a; } to { border-color:#4ade80; } }
+  .sonuc { display:none; gap:10px; }
+  .sonuc.goster { display:flex; }
+  .not { font-size:13px; color:#9ca3af; line-height:1.5; }
+</style>
+</head>
+<body>
+<header><span>Tayga</span> Telefon <small style="font-weight:400;color:#9ca3af">(tarayıcı modu)</small></header>
+<div class="icerik">
+  <div id="pcUyari" style="display:none;background:#7f1d1d;border-radius:12px;padding:14px;line-height:1.5">
+    ⚠️ <b>Bu sayfayı bilgisayarda açtınız.</b> Bilgisayar arama yapamaz.<br>
+    Bu adresi <b>telefonunuzun tarayıcısında</b> (iPhone'da Safari) açın:<br>
+    <b id="pcAdres" style="font-size:18px"></b>
+  </div>
+  <div id="girisAlani">
+    <label class="not" for="kullanici">Bu telefon kimin?</label>
+    <select id="kullanici"></select>
+    <div style="height:12px"></div>
+    <button class="btn-ana" id="baglan">Bağlan</button>
+  </div>
+  <div class="durum" id="durum">Bağlı değil</div>
+
+  <div class="gelen" id="gelen">
+    <h2 id="gFirma"></h2>
+    <div class="numara" id="gNumara"></div>
+    <a class="btn btn-yesil" id="gAra" href="#">📞 ARA</a>
+    <div class="sonuc" id="sonuc" style="margin-top:12px">
+      <button class="btn-gri" data-durum="görüşüldü">✅ Görüşüldü</button>
+      <button class="btn-gri" data-durum="cevapsız">❌ Cevapsız</button>
+    </div>
+  </div>
+
+  <p class="not">Bilgisayarda "Ara"ya basılınca bu telefonda <b>arama ekranı kendiliğinden açılır</b>, sadece <b>"Ara"</b>ya dokunursunuz. Ekran açılmazsa yeşil <b>📞 ARA</b> butonuna dokunun.<br><br>⚠️ Bu sayfa <b>açık ve ekran açık</b> kalmalı. Ekran kilitlenirse ya da başka uygulamaya geçerseniz arama gelmez.</p>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let es = null, aktif = null, wakeLock = null;
+if (!/Android|iPhone|iPad/i.test(navigator.userAgent)) {
+  $('pcUyari').style.display = 'block';
+  $('girisAlani').style.display = 'none'; $('durum').style.display = 'none';
+}
+
+fetch('/api/durum').then((r) => r.json()).then((d) => {
+  $('pcAdres').textContent = d.telefonAdresi;
+  const sec = localStorage.getItem('telKullanici');
+  $('kullanici').innerHTML = d.kullanicilar.map((k) => `<option ${k === sec ? 'selected' : ''}>${k}</option>`).join('');
+});
+
+function sonucGonder(durum, sureSn) {
+  if (!aktif) return;
+  fetch('/api/sonuc', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ aramaId: aktif.id, durum, sureSn }) });
+}
+
+let ac = null; // ses icin: tarayicilar ilk dokunusta izin verir
+function bip() {
+  try {
+    if (!ac) return;
+    [0, 0.3].forEach((t) => { const o = ac.createOscillator(); o.frequency.value = 880; o.connect(ac.destination); o.start(ac.currentTime + t); o.stop(ac.currentTime + t + 0.15); });
+  } catch (_) {}
+}
+
+$('baglan').onclick = async () => {
+  const k = $('kullanici').value;
+  localStorage.setItem('telKullanici', k);
+  try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (_) {}
+  try { wakeLock = await navigator.wakeLock?.request('screen'); } catch (_) {}
+  if (es) es.close();
+  es = new EventSource('/api/dinle?cihaz=tarayıcı&kullanici=' + encodeURIComponent(k));
+  es.addEventListener('bagli', () => { $('durum').textContent = `✔ ${k} olarak bağlı – arama bekleniyor`; $('durum').className = 'durum on'; $('girisAlani').style.display = 'none'; });
+  es.onerror = () => { $('durum').textContent = 'Bağlantı koptu, yeniden deneniyor…'; $('durum').className = 'durum'; };
+  es.addEventListener('ara', (e) => {
+    aktif = JSON.parse(e.data);
+    $('gFirma').textContent = aktif.firma;
+    $('gNumara').textContent = aktif.numara;
+    $('gAra').href = 'tel:' + aktif.numara;
+    $('sonuc').classList.remove('goster');
+    $('gelen').classList.add('goster');
+    navigator.vibrate?.([300, 150, 300, 150, 300]);
+    bip();
+    // Telefonun arama ekranini kendiliginden ac (iPhone'da "Ara / Iptal" penceresi cikar)
+    aramaBasladi();
+    setTimeout(() => { window.location.href = 'tel:' + aktif.numara; }, 300);
+  });
+};
+
+function aramaBasladi() {
+  if (!aktif || aktif.basladi) return;
+  sonucGonder('aranıyor');
+  aktif.basladi = Date.now();
+  setTimeout(() => $('sonuc').classList.add('goster'), 800);
+}
+$('gAra').onclick = () => aramaBasladi();
+$('sonuc').onclick = (e) => {
+  const d = e.target.closest('button')?.dataset.durum; if (!d) return;
+  const sn = aktif.basladi ? Math.round((Date.now() - aktif.basladi) / 1000) : null;
+  sonucGonder(d, d === 'görüşüldü' ? sn : 0);
+  $('gelen').classList.remove('goster'); aktif = null;
+};
+document.addEventListener('visibilitychange', async () => {
+  // Telefon kilitlenip acilinca kopan baglantiyi yenile
+  if (document.visibilityState === 'visible' && es && es.readyState === 2) $('baglan').click();
+  if (document.visibilityState === 'visible' && $('girisAlani').style.display === 'none') {
+    try { wakeLock = await navigator.wakeLock?.request('screen'); } catch (_) {}
+  }
+});
+</script>
+</body>
+</html>
